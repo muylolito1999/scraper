@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "from": "2026-12-04",
-  "to": "2026-12-10",
+  "from": "2026-12-10",
+  "to": "2026-12-16",
   "season": "2026/2027",
-  "records": 10,
+  "records": 7,
   "warnings": [],
-  "file": "output/2026-12-04.txt",
-  "sha256": "439033673e59e63c8e6652b4af326f96df976494fa87cc478f70c97e8bab87e6",
-  "extractedAt": "2026-12-04T08:28:25.635Z"
+  "file": "output/2026-12-10.txt",
+  "sha256": "6f178a9cc7ea0a61e5d5f2a24f10c38dda89d584b83681afbf273cd4be7d9eca",
+  "extractedAt": "2026-12-10T14:00:05.845Z"
 }
