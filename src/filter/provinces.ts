@@ -1,17 +1,17 @@
 import { ALWAYS_INCLUDED_OFFICIALS } from '../config.js';
-import type { OfficialRecord } from '../types.js';
+import type { OfficialIdentity } from '../types.js';
 
-type OfficialKey = Pick<OfficialRecord, 'surname' | 'name'>;
+type OfficialKey = Pick<OfficialIdentity, 'surname' | 'name'>;
 
-function isAlwaysIncluded(r: OfficialRecord, alwaysInclude: OfficialKey[]): boolean {
+function isAlwaysIncluded(r: OfficialKey, alwaysInclude: OfficialKey[]): boolean {
   return alwaysInclude.some((o) => o.surname === r.surname && o.name === r.name);
 }
 
-export function filterByProvinces(
-  records: OfficialRecord[],
+export function filterByProvinces<T extends OfficialIdentity>(
+  records: T[],
   provinces: Set<string>,
   alwaysInclude: OfficialKey[] = ALWAYS_INCLUDED_OFFICIALS,
-): OfficialRecord[] {
+): T[] {
   return records.filter(
     (r) => provinces.has(r.province) || isAlwaysIncluded(r, alwaysInclude),
   );

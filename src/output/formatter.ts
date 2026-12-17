@@ -1,4 +1,5 @@
 import { ROLE_SORT_ORDER, CATEGORY_SORT_ORDER } from '../config.js';
+import { toSortable } from '../dates.js';
 import type { OfficialRecord } from '../types.js';
 
 export const HEADER = 'Surname,Name,Role,Team1 vs Team2,Category,Date,Time,Location';
@@ -34,20 +35,11 @@ export function formatRecord(r: OfficialRecord): string {
   return fields.map(quoteField).join(',');
 }
 
-/**
- * Convert DD/MM/YYYY to YYYY-MM-DD for sorting.
- */
-function toSortableDate(ddmmyyyy: string): string {
-  const parts = ddmmyyyy.split('/');
-  if (parts.length !== 3) return '9999-99-99';
-  return `${parts[2]}-${parts[1]}-${parts[0]}`;
-}
-
 export function sortRecords(records: OfficialRecord[]): OfficialRecord[] {
   return [...records].sort((a, b) => {
     // 1. Date ascending
-    const dateA = toSortableDate(a.match.date);
-    const dateB = toSortableDate(b.match.date);
+    const dateA = toSortable(a.match.date);
+    const dateB = toSortable(b.match.date);
     if (dateA !== dateB) return dateA.localeCompare(dateB);
 
     // 2. Time ascending

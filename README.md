@@ -1,6 +1,6 @@
 # fir-officials-scraper
 
-A TypeScript CLI tool that scrapes match officials (referees, assistants, TMO) from the Italian Rugby Federation (FIR) API for domestic championships, filtered by province.
+A TypeScript CLI tool that collects referees, assistant referees and TMOs from FIR, both EPCR cups, the United Rugby Championship and World Rugby Officiating.
 
 By default it targets Emilia-Romagna provinces: BO, FE, FC, MO, PR, PC, RA, RE, RN.
 
@@ -11,8 +11,18 @@ The scraper runs a five-stage pipeline:
 1. **Fetch championships** — queries the FIR API (`federugby.it/matchcentre/firapi.php`) for all domestic championships in the given season.
 2. **Fetch details** — for each championship, fetches the full hierarchy of phases, groups, matchdays, and matches, with a configurable delay between requests to avoid rate-limiting.
 3. **Extract officials** — walks the nested hierarchy using generator functions and parses official names and provinces from each match (up to 4 per match: referee, two assistants, TMO).
-4. **Filter** — keeps only officials whose province is in the target set, plus anyone listed in `ALWAYS_INCLUDED_OFFICIALS` (`src/config.ts`), e.g. MERLI DARIO (matched on name, any province). Optionally filters by date or date range.
+4. **Filter and combine** — applies the province and date filters to FIR, then adds international assignments for the selected officials. `ALWAYS_INCLUDED_OFFICIALS` in `src/config.ts` includes Dario Merli regardless of province.
 5. **Output** — sorts results and writes RFC 4180-compliant CSV.
+
+### International assignments
+
+The CLI and both GitHub workflows include all sources automatically. The international season runs from 1 July to 30 June. Dates and kick-off times in the CSV use Europe/Rome, including daylight saving time.
+
+- [EPCR Match Officials](https://www.epcrugby.com/european-professional-club-rugby/match-officials) provides separate feeds for the Investec Champions Cup and EPCR Challenge Cup. The scraper reads the public website configuration on each run.
+- [URC Match Centre](https://www.unitedrugby.com/match-centre) provides the season's fixtures and officials.
+- [World Rugby Officiating](https://www.world.rugby/the-game/high-performance/officiating) publishes appointment tables. The scraper skips panel announcements and checks the [calendar](https://www.world.rugby/tournaments/fixtures-results) for each matching fixture. If the kick-off cannot be verified, the assignment keeps its published date and a blank time, with a warning.
+
+These sources omit Italian provinces. `INTERNATIONAL_OFFICIALS` in [src/config.ts](src/config.ts) lists the people represented in the local `Grafiche-Base` folder, with province codes checked against FIR. Update that list when the group changes. One entry covers all roles. The GitHub runner needs no images or local paths. Domestic assignments still use the province supplied by FIR.
 
 ## Project structure
 
@@ -21,6 +31,8 @@ src/
 ├── index.ts              # Entry point, CLI argument parsing, orchestration
 ├── types.ts              # TypeScript type definitions
 ├── config.ts             # Constants (API URL, provinces, retry config, sort orders)
+├── dates.ts              # Date filtering and conversion to Italian time
+├── international/       # EPCR, URC, World Rugby and official name matching
 ├── logger.ts             # Log-level-aware logger
 ├── api/
 │   ├── client.ts         # HTTP fetch with retry and exponential backoff
@@ -82,7 +94,7 @@ npm start -- --season 2026/2027 --dry-run --log-level debug
 
 `.github/workflows/weekly-scrape.yml` is scheduled every **Thursday at 15:00 Europe/Rome**, with a DST gate for summer/winter time. GitHub Actions may start later when runners are busy. It scrapes officials for Thursday through the following Wednesday (current season, default provinces), covering the weekend and any matches on adjacent days, and commits the result to `output/YYYY-MM-DD.txt` and `output/latest.json`. It can also be started by hand from the Actions tab ("Run workflow"), which covers today plus 6 days. Extraction logs are attached to each run for 30 days.
 
-`output/latest.json` contains the source interval, extraction timestamp, record count, SHA-256 of the exact CSV, and warnings for championships whose details could not be fetched. A total failure to fetch championship details fails the run instead of publishing an apparently empty week.
+`output/latest.json` contains the source interval, extraction timestamp, record count, SHA-256 of the exact CSV and any extraction warnings. An unavailable international source produces a warning and the other results are retained. The run fails if no domestic championship details can be fetched.
 
 ### Local Instagram graphics
 
@@ -118,7 +130,7 @@ Uses Node.js built-in test runner with `tsx` for TypeScript execution. Covers hi
 
 ## Design notes
 
-- **No runtime dependencies** — uses only Node.js built-in modules (`fetch`, `node:fs`, `node:util`).
+- **HTML parsing** — `node-html-parser` reads World Rugby appointment tables. HTTP requests use Node.js `fetch`.
 - **Retry with backoff** — the HTTP client retries up to 3 times with exponential backoff and handles 429 rate-limit responses.
 - **Generator-based parsing** — `extractMatches()` yields matches lazily from the deeply nested API response, keeping memory usage low.
 - **RFC 4180 CSV** — fields containing commas, quotes, or newlines are properly quoted and escaped.

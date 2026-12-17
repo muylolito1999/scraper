@@ -1,7 +1,7 @@
 {
   "name": "fir-officials-scraper",
   "version": "1.0.0",
-  "description": "Extract match officials from Italian Rugby Federation championships, filtered by Emilia-Romagna provinces",
+  "description": "Collect FIR, EPCR, URC and World Rugby match officials for Emilia-Romagna",
   "type": "module",
   "scripts": {
     "start": "tsx src/index.ts",
@@ -14,5 +14,8 @@
     "@types/node": "^25.2.3",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "node-html-parser": "^7.1.0"
   }
 }

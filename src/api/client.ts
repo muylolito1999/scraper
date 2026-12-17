@@ -5,17 +5,21 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function fetchJson<T>(url: string): Promise<T> {
+async function request<T>(
+  url: string,
+  headers: Record<string, string>,
+  read: (response: Response) => Promise<T>,
+): Promise<T> {
   const { maxRetries, baseDelay, maxDelay, timeout } = RETRY_CONFIG;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const response = await fetch(url, {
         signal: AbortSignal.timeout(timeout),
-        headers: { Accept: 'application/json' },
+        headers,
       });
 
-      if (response.status === 429) {
+      if (response.status === 429 && attempt < maxRetries) {
         const retryAfter = parseInt(response.headers.get('Retry-After') ?? '60', 10);
         log('warn', `Rate limited (429). Waiting ${retryAfter}s before retry...`);
         await sleep(retryAfter * 1000);
@@ -26,7 +30,7 @@ export async function fetchJson<T>(url: string): Promise<T> {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
-      return (await response.json()) as T;
+      return await read(response);
     } catch (err) {
       if (attempt === maxRetries) {
         throw err;
@@ -38,6 +42,14 @@ export async function fetchJson<T>(url: string): Promise<T> {
   }
 
   throw new Error('Unreachable');
+}
+
+export function fetchJson<T>(url: string, headers: Record<string, string> = {}): Promise<T> {
+  return request(url, { Accept: 'application/json', ...headers }, (res) => res.json() as Promise<T>);
+}
+
+export function fetchHtml(url: string): Promise<string> {
+  return request(url, { Accept: 'text/html' }, (res) => res.text());
 }
 
 export { sleep };

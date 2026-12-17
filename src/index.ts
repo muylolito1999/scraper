@@ -2,6 +2,8 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_PROVINCES, DEFAULT_DELAY_MS } from './config.js';
 import { log, setLogLevel, type LogLevel } from './logger.js';
 import { fetchChampionships, fetchAllDetails } from './api/endpoints.js';
+import { fetchInternational } from './international/index.js';
+import { inRange, toSortable, type DateRange } from './dates.js';
 import { extractMatches } from './parser/hierarchy.js';
 import { extractOfficials } from './parser/officials.js';
 import { filterByProvinces } from './filter/provinces.js';
@@ -23,41 +25,9 @@ function parseSeason(input: string): { seasonCode: string; sessionId: string } {
   return { seasonCode: cleaned, sessionId: String(endYear) };
 }
 
-/** Convert DD/MM/YYYY to YYYY-MM-DD for comparison. */
-function toSortable(ddmmyyyy: string): string {
-  const parts = ddmmyyyy.trim().split('/');
-  if (parts.length !== 3) return '9999-99-99';
-  return `${parts[2]}-${parts[1]}-${parts[0]}`;
-}
-
-interface DateRange {
-  from: string; // YYYY-MM-DD
-  to: string;   // YYYY-MM-DD
-}
-
 function parseDateRange(input: string): DateRange {
-  const parts = input.split('-').length === 3
-    ? [input] // single date DD/MM/YYYY (contains 2 slashes and no dash-separator)
-    : input.split('-');
-
-  // Detect if it's a single date or a range
-  // Single date: "14/02/2026" (no dash between dates)
-  // Range: "14/02/2026-16/02/2026" (dash between two DD/MM/YYYY dates)
-  // We split on '-' and if we get 2 parts that look like dates, it's a range
-  const dashParts = input.split('-');
-  if (dashParts.length === 2 && dashParts[0].includes('/') && dashParts[1].includes('/')) {
-    // Range: "14/02/2026-16/02/2026"
-    return { from: toSortable(dashParts[0]), to: toSortable(dashParts[1]) };
-  }
-
-  // Single date: "14/02/2026"
-  const sortable = toSortable(input);
-  return { from: sortable, to: sortable };
-}
-
-function isDateInRange(matchDate: string, range: DateRange): boolean {
-  const sortable = toSortable(matchDate);
-  return sortable >= range.from && sortable <= range.to;
+  const [from, to = from] = input.split('-');
+  return { from: toSortable(from), to: toSortable(to) };
 }
 
 function parseCliArgs() {
@@ -156,7 +126,7 @@ async function main() {
   for (const { detail } of allDetails) {
     for (const { match, context } of extractMatches(detail)) {
       // Filter by date range if specified
-      if (args.dateRange && !isDateInRange(context.date, args.dateRange)) continue;
+      if (args.dateRange && !inRange(context.date, args.dateRange)) continue;
 
       totalMatches++;
       const officials = extractOfficials(match, context);
@@ -165,12 +135,11 @@ async function main() {
     }
   }
 
-  // Step 4: Filter by provinces
+  // Step 4: Combine FIR and international appointments for the selected officials.
   const filtered = filterByProvinces(allRecords, args.provinces);
-
-  log('info', `Total matches scanned: ${totalMatches}`);
-  log('info', `Total official assignments found: ${totalOfficialSlots}`);
-  log('info', `Matching Emilia-Romagna officials: ${filtered.length}`);
+  log('info', `FIR: ${totalMatches} matches, ${totalOfficialSlots} assignments, ${filtered.length} matching`);
+  filtered.push(...await fetchInternational(args, warnings));
+  log('info', `Total matching appointments: ${filtered.length}`);
 
   // Count unique officials
   const uniqueOfficials = new Set(filtered.map((r) => `${r.surname},${r.name}`));

@@ -84,10 +84,13 @@ export interface MatchContext {
   venue: string;
 }
 
-export interface OfficialRecord {
+export interface OfficialIdentity {
   surname: string;
   name: string;
   province: string;
+}
+
+export interface OfficialRecord extends OfficialIdentity {
   role: OfficialRole;
   match: MatchContext;
 }
